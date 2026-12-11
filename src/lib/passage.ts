@@ -19,26 +19,29 @@ function ramp(from: number, to: number, p: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Linear hat: rises over `inStart..inEnd`, holds, falls over `outStart..outEnd`. */
-function hold(p: number, inStart: number, inEnd: number, outStart: number, outEnd: number): number {
-  if (p <= inStart || p >= outEnd) return 0;
-  if (p < inEnd) return clamp01((p - inStart) / (inEnd - inStart));
-  if (p <= outStart) return 1;
-  return clamp01((outEnd - p) / (outEnd - outStart));
+// Switch the copy at a single threshold. A reader can stop anywhere, including
+// halfway through a paper move, without two paragraphs printed over each other.
+function chapterAt(p: number) {
+  if (p < 0.115) return "feed";
+  if (p < 0.265) return "slow";
+  if (p < 0.45) return "bring";
+  if (p < 0.625) return "shape";
+  if (p < 0.795) return "mark";
+  if (p < 0.924) return "travel";
+  return "answer";
 }
 
 export const LOOSE_PAGES = ["voice", "commit", "sketch", "note", "link"] as const;
 export type LoosePage = (typeof LOOSE_PAGES)[number];
 
 export type PassageFrame = {
-  /** Opacity of each headline. */
-  lines: { feed: number; slow: number; bring: number; shape: number; mark: number; travel: number; answer: number };
-  /** How far the opening's water has sunk away: 0 at rest, 1 gone. */
-  sea: { spread: number };
+  chapter: ReturnType<typeof chapterAt>;
+  sea: { spread: number; part: number; lift: number };
   /** Each loose page: how far it has dropped onto the desk, then into the piece. */
   loose: { drop: number; merge: number }[];
   page: { enter: number; title: number; deck: number; figure: number; body: number; colophon: number; notes: number };
   /** The signature line drawing itself, then the red chop landing. */
+  focus: number;
   signature: number;
   chop: number;
   /** The piece splitting into its forms, then travelling out. */
@@ -51,33 +54,30 @@ export function passageAt(progress: number): PassageFrame {
   const p = clamp01(progress);
   const closing = ramp(0.86, 1, p);
   return {
-    lines: {
-      feed: hold(p, -1, 0, 0.1, 0.16),
-      slow: hold(p, 0.115, 0.165, 0.25, 0.3),
-      bring: hold(p, 0.265, 0.315, 0.44, 0.49),
-      shape: hold(p, 0.455, 0.505, 0.62, 0.67),
-      mark: hold(p, 0.635, 0.685, 0.79, 0.84),
-      travel: hold(p, 0.805, 0.855, 0.9, 0.94),
-      answer: hold(p, 0.912, 0.952, 2, 3),
+    chapter: chapterAt(p),
+    sea: {
+      spread: ramp(0.14, 0.33, p) * (1 - 0.6 * closing),
+      part: ramp(0, 0.245, p),
+      lift: ramp(0.115, 0.303, p),
     },
-    sea: { spread: ramp(0.08, 0.32, p) * (1 - 0.45 * closing) },
     loose: LOOSE_PAGES.map((_, i) => ({
-      drop: ramp(0.285 + i * 0.022, 0.335 + i * 0.022, p),
-      merge: ramp(0.475 + i * 0.018, 0.525 + i * 0.018, p),
+      drop: ramp(0.26 + i * 0.018, 0.36 + i * 0.018, p),
+      merge: ramp(0.45 + i * 0.017, 0.545 + i * 0.017, p),
     })),
     page: {
-      enter: ramp(0.44, 0.5, p),
+      enter: ramp(0.427, 0.516, p),
       title: ramp(0.49, 0.54, p),
       deck: ramp(0.51, 0.56, p),
       figure: ramp(0.54, 0.59, p),
       body: ramp(0.53, 0.6, p),
       colophon: ramp(0.58, 0.62, p),
-      notes: ramp(0.56, 0.62, p) * (1 - ramp(0.8, 0.84, p)),
+      notes: ramp(0.518, 0.59, p) * (1 - ramp(0.645, 0.685, p)),
     },
-    signature: ramp(0.665, 0.74, p),
-    chop: ramp(0.745, 0.775, p),
-    forms: { split: ramp(0.8, 0.87, p), travel: ramp(0.88, 1, p) },
-    arrivals: ramp(0.93, 1, p),
+    focus: ramp(0.625, 0.676, p) * (1 - ramp(0.764, 0.805, p)),
+    signature: ramp(0.666, 0.727, p),
+    chop: ramp(0.729, 0.752, p),
+    forms: { split: ramp(0.805, 0.872, p), travel: ramp(0.887, 0.982, p) },
+    arrivals: ramp(0.948, 0.998, p),
   };
 }
 
@@ -205,13 +205,13 @@ function centre(p: Placement): [number, number] {
  * fraction of the board from its centre.
  */
 function travel(pose: Pose, board: Board, t: number, to: [number, number], turn: number): Pose {
-  const eased = t * t * (3 - 2 * t);
+  const arc = 4 * t * (1 - t);
   return {
-    cx: lerp(pose.cx, board.width * (0.5 + to[0]), eased),
-    cy: lerp(pose.cy, board.height * (0.5 + to[1]), eased),
-    r: pose.r + turn * t,
-    s: pose.s * lerp(1, 0.34, eased),
-    o: pose.o * (1 - 0.15 * eased),
+    cx: lerp(pose.cx, board.width * (0.5 + to[0]), t) + arc * turn * 2,
+    cy: lerp(pose.cy, board.height * (0.5 + to[1]), t) - arc * 72,
+    r: pose.r + turn * t + arc * turn * 0.55,
+    s: pose.s * lerp(1, 0.34, t),
+    o: pose.o * (1 - 0.08 * t),
   };
 }
 
@@ -228,74 +228,74 @@ export function posesAt(frame: PassageFrame, kind: BoardKind): Poses {
       const [fx, fy] = GATHER[name];
       const gatherX = board.page.x + fx * board.page.w;
       const gatherY = board.page.y + fy * board.page.h;
-      const pose: Pose =
-        merge > 0
-          ? {
-              cx: lerp(restX, gatherX, merge),
-              cy: lerp(restY, gatherY, merge),
-              r: lerp(rest.r, 0, merge),
-              s: lerp(1, 0.18, merge),
-              o: Math.pow(1 - merge, 1.3),
-            }
-          : {
-              cx: restX,
-              cy: lerp(restY - 150, restY, drop),
-              r: lerp(rest.r + 12, rest.r, drop),
-              s: lerp(1.08, 1, drop),
-              o: Math.min(1, drop * 1.8),
-            };
+      // Fan out from the floating page, bank at the crest, then turn
+      // inward along a second arc to the matching part of the print.
+      const side = restX < pageX ? -1 : 1;
+      const arc = 4 * drop * (1 - drop);
+      const fold = 4 * merge * (1 - merge);
+      const pose: Pose = {
+        cx: lerp(lerp(pageX, restX, drop), gatherX, merge) + side * (arc * 46 + fold * 23),
+        cy: lerp(lerp(pageY, restY, drop), gatherY, merge) - arc * (60 + i * 9) - fold * 64,
+        r: lerp(lerp(-side * 24, rest.r, drop), 0, merge) + side * (arc * 12 - fold * 9),
+        s: lerp(0.38, 1, drop) * lerp(1, 0.23, merge),
+        o: ramp(0, 0.54, drop) * (1 - ramp(0.38, 1, merge)),
+      };
       return [name, pose];
     }),
   ) as Record<LoosePage, Pose>;
 
   const { split, travel: away } = frame.forms;
   const [essay, post, card] = board.forms;
+  const unfurl = 4 * split * (1 - split);
+  const postOpen = ramp(0.08, 0.94, split);
+  const cardOpen = ramp(0.18, 1, split);
   const [essayX, essayY] = centre(essay);
   const settled: Pose = {
     cx: lerp(pageX, essayX, split),
-    cy: lerp(pageY + 70 * (1 - frame.page.enter), essayY, split),
-    r: lerp(-2 * (1 - frame.page.enter), essay.r, split),
-    s: lerp(pageScale, essay.w / PAGE_SIZE.w, split),
+    cy: lerp(pageY + 50 * (1 - frame.page.enter), essayY, split) - 40 * unfurl,
+    r: lerp(-6 * (1 - frame.page.enter), essay.r, split) - 5 * unfurl,
+    s: lerp(pageScale * (0.78 + 0.22 * frame.page.enter), essay.w / PAGE_SIZE.w, split),
     o: frame.page.enter,
   };
 
   const [postX, postY] = centre(post);
   const [cardX, cardY] = centre(card);
   const postPose: Pose = {
-    cx: lerp(pageX, postX, split),
-    cy: lerp(pageY, postY, split),
-    r: lerp(0, post.r, split),
-    s: lerp(0.7, 1, split) * (post.w / POST_SIZE.w),
-    o: Math.min(1, split * 4),
+    cx: lerp(pageX, postX, postOpen),
+    cy: lerp(pageY, postY, postOpen) + 54 * unfurl,
+    r: lerp(-6, post.r, postOpen),
+    s: lerp(0.7, 1, postOpen) * (post.w / POST_SIZE.w),
+    o: Math.min(1, postOpen * 4),
   };
   const cardPose: Pose = {
-    cx: lerp(pageX, cardX, split),
-    cy: lerp(pageY, cardY, split),
-    r: lerp(0, card.r, split),
-    s: lerp(0.7, 1, split) * (card.w / CARD_SIZE.w),
-    o: Math.min(1, split * 4),
+    cx: lerp(pageX, cardX, cardOpen),
+    cy: lerp(pageY, cardY, cardOpen) - 42 * unfurl,
+    r: lerp(10, card.r, cardOpen),
+    s: lerp(0.7, 1, cardOpen) * (card.w / CARD_SIZE.w),
+    o: Math.min(1, cardOpen * 4),
   };
 
+  const portrait = kind === "narrow";
   const travelled = [
-    travel(settled, board, away, [-0.4, 0.12], -16),
-    travel(postPose, board, away, [0.2, -0.3], 10),
-    travel(cardPose, board, away, [0.4, 0.2], 18),
+    travel(settled, board, away, portrait ? [-0.3, -0.36] : [-0.36, 0.06], -12),
+    travel(postPose, board, ramp(0.05, 0.93, away), portrait ? [0.24, -0.06] : [0.06, -0.32], 9),
+    travel(cardPose, board, ramp(0.12, 1, away), portrait ? [-0.19, 0.24] : [0.36, 0.15], 12),
   ];
 
   return {
     loose,
     page: travelled[0],
-    arrivals: travelled.map((form) => ({
+    arrivals: travelled.map((form, i) => ({
       cx: Math.min(board.width - ARRIVAL_WIDTH / 2, Math.max(ARRIVAL_WIDTH / 2, form.cx)),
-      cy: form.cy + 88,
+      cy: form.cy + (i === 0 ? 115 : 95) + (1 - frame.arrivals) * 28,
       r: 0,
       s: 1,
-      o: frame.arrivals,
+      o: ramp(i * 0.22, 0.56 + i * 0.22, frame.arrivals),
     })),
     notes: board.notes.map((n, i) => {
-      const o = clamp01((frame.page.notes - i * 0.15) / 0.55);
+      const o = ramp(i * 0.15, 0.55 + i * 0.15, frame.page.notes);
       const [x, y] = centre(n);
-      return { cx: x + 14 * (1 - o), cy: y, r: 0, s: 1, o };
+      return { cx: x - 26 * (1 - o), cy: y + 6 * (1 - o), r: 0, s: 1, o };
     }),
     post: travelled[1],
     card: travelled[2],
@@ -304,7 +304,7 @@ export function posesAt(frame: PassageFrame, kind: BoardKind): Poses {
       cy: f.y + f.h + 26,
       r: 0,
       s: 1,
-      o: split * (1 - ramp(0, 0.25, away)),
+      o: ramp(0.65, 1, split) * (1 - ramp(0, 0.25, away)),
     })),
   };
 }

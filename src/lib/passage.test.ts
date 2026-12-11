@@ -4,40 +4,26 @@ import { ARRIVAL_WIDTH, BOARDS, LOOSE_PAGES, passageAt, posesAt, boardFit, type 
 const samples = Array.from({ length: 401 }, (_, i) => i / 400);
 
 describe("passageAt: the beat sheet", () => {
-  it("opens on the feed at full speed, with only the first line showing", () => {
-    const f = passageAt(0);
-    expect(f.lines.feed).toBe(1);
-    expect(f.lines.slow + f.lines.bring + f.lines.shape + f.lines.mark + f.lines.travel + f.lines.answer).toBe(0);
-    expect(f.sea.spread).toBe(0);
+  it("selects one readable chapter at every stop and reverses in the same order", () => {
+    const chapters = samples.map((p) => passageAt(p).chapter);
+    const changes = chapters.filter((chapter, i) => chapters[i - 1] !== chapter);
+    expect(changes).toEqual(["feed", "slow", "bring", "shape", "mark", "travel", "answer"]);
+    expect(samples.map((p) => passageAt(1 - p).chapter).filter((chapter, i, all) => all[i - 1] !== chapter))
+      .toEqual(changes.reverse());
   });
 
-  it("ends on the people who answer, once the forms have travelled", () => {
-    expect(passageAt(0.86).lines.answer).toBe(0);
-    expect(passageAt(1).lines.answer).toBe(1);
-    expect(passageAt(1).lines.travel).toBe(0);
-    expect(passageAt(1).arrivals).toBe(1);
-  });
-
-  it("never shows two lines at full strength at once, and always shows one", () => {
-    for (const p of samples) {
-      const values = Object.values(passageAt(p).lines);
-      expect(values.filter((v) => v >= 0.99).length).toBeLessThanOrEqual(1);
-      expect(Math.max(...values)).toBeGreaterThan(0.3);
-    }
-  });
-
-  it("tells the story in order", () => {
-    const peak = (key: keyof ReturnType<typeof passageAt>["lines"]) =>
-      samples.find((p) => passageAt(p).lines[key] >= 0.99) ?? 2;
-    const order = (["feed", "slow", "bring", "shape", "mark", "travel", "answer"] as const).map(peak);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(order.every((p) => p <= 1)).toBe(true);
+  it("parts the notices before lifting the page and leaves them behind at the end", () => {
+    expect(passageAt(0).sea).toEqual({ spread: 0, part: 0, lift: 0 });
+    expect(passageAt(0.1).sea.part).toBeGreaterThan(0);
+    expect(passageAt(0.1).sea.lift).toBe(0);
+    expect(passageAt(1).sea.part).toBe(1);
+    expect(passageAt(1).sea.lift).toBe(1);
   });
 
   it("lets the water sink away for the story, and brings some of it back at the end", () => {
     expect(passageAt(0.5).sea.spread).toBe(1);
     expect(passageAt(1).sea.spread).toBeLessThan(1);
-    expect(passageAt(1).sea.spread).toBeGreaterThan(0.4);
+    expect(passageAt(1).sea.spread).toBeGreaterThan(0);
   });
 
   it("lands every loose page before any of them is gathered into the piece", () => {
@@ -68,9 +54,12 @@ describe("passageAt: the beat sheet", () => {
     expect(passageAt(1).arrivals).toBe(1);
   });
 
-  it("keeps the agent's margin notes only while the piece is being set and signed", () => {
+  it("keeps the agent's margin notes only while setting the piece and clears them for the signature", () => {
     expect(passageAt(0.3).page.notes).toBe(0);
-    expect(passageAt(0.7).page.notes).toBe(1);
+    expect(passageAt(0.62).page.notes).toBe(1);
+    expect(passageAt(0.7).page.notes).toBe(0);
+    expect(passageAt(0.7).focus).toBe(1);
+    expect(passageAt(0.82).focus).toBe(0);
     expect(passageAt(1).page.notes).toBe(0);
   });
 

@@ -3,7 +3,7 @@
 .reveal {
   position: relative;
   z-index: 1;
-  overflow: hidden;
+  overflow: clip;
   padding-block: 104px 120px;
   background: var(--color-leaf);
   color: var(--color-paper);

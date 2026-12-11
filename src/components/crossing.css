@@ -1,15 +1,6 @@
 /* The opening passage: still water, then the desk. */
 
 .crossing {
-  --p: 0;
-  --line-a: 1;
-  --line-b: 0;
-  --step-bring: 0;
-  --step-shape: 0;
-  --step-mark: 0;
-  --step-travel: 0;
-  --step-answer: 0;
-  --spread: 0;
   --fit: 1;
   --board-top: 33svh;
   --paper-sheet: #f8f4ea;
@@ -21,7 +12,6 @@
   /* Seven screens; the 3D opening adds a few more for its crew (`--extra-screens`). */
   height: calc(700vh + var(--extra-screens, 0) * 100vh);
   height: calc(700svh + var(--extra-screens, 0) * 100svh);
-  margin-top: -80px; /* sit under the nav so the opening fills the first screen */
 }
 
 /* The 3D opening (`?hero=3d`): one lit scene in place of the flat sea and desk. */
@@ -53,18 +43,32 @@
   overflow: hidden;
 }
 
-/* Still water: an ink wash low in the frame, a few of the feed's notices far
-   off on it. It sinks away as the story starts and returns, fainter, at the end. */
+/* Independently moving wash, pen strokes and slips give the surface depth.
+   The mask stays on the wash so it never dims the paper silhouettes. */
 .water {
+  --part: 0;
   position: absolute;
   inset: auto 0 0;
-  height: 46svh;
-  background: url("/illustrations/still-water.webp") center bottom / cover no-repeat;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 42%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 42%);
-  opacity: calc(1 - var(--spread));
-  translate: 0 calc(var(--spread) * 12svh);
+  height: 54svh;
   pointer-events: none;
+}
+
+.water__wash {
+  position: absolute;
+  inset: 0 -4% -5%;
+  background: url("/illustrations/still-water.webp") center bottom / cover no-repeat;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 54%);
+}
+
+.water__currents {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: var(--color-leaf);
+  stroke-width: 0.85;
+  stroke-linecap: round;
+  opacity: calc(0.24 * (1 - var(--part)));
 }
 
 /* A notice, as a slip of the desk's own paper. `--s` is how near it is. */
@@ -80,9 +84,9 @@
   background-color: #fbf8f1;
   background-image: var(--grain);
   box-shadow: 0 0.5em 1em -0.6em rgba(40, 50, 40, 0.3);
-  /* Nearer slips are clearer. They leave with the opening lines and do not come back with the water. */
-  opacity: calc((0.35 + var(--s) * 0.6) * max(var(--line-a), var(--line-b)));
-  translate: -50% -50%;
+  opacity: calc((0.24 + var(--s) * 0.67) * (1 - var(--part)));
+  translate: calc(-50% + var(--side) * var(--part) * var(--s) * 16vw)
+             calc(-50% + var(--part) * var(--s) * 6svh);
 }
 .water__slip svg {
   flex: none;
@@ -114,20 +118,31 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .water__wash {
+    animation: swell 13s ease-in-out infinite alternate;
+  }
+  .water__currents g {
+    animation: tide 6s ease-in-out infinite alternate;
+  }
+  .water__currents g + g { animation-delay: -4s; }
   .water__slip {
-    animation: water-drift 11s ease-in-out infinite;
+    animation: water-drift 7s ease-in-out infinite alternate;
   }
-  .water__slip:nth-child(even) {
-    animation-duration: 14s;
-    animation-delay: -5s;
-  }
-  .water__slip:nth-child(3n) {
-    animation-delay: -8s;
-  }
+  .water__slip:nth-of-type(even) { animation-duration: 8s; animation-delay: -5s; }
+  .water__slip:nth-of-type(3n) { animation-delay: -9s; }
 }
 
+@keyframes swell {
+  from { transform: translate3d(-2%, 0, 0); }
+  to { transform: translate3d(2%, 2%, 0) scale(1.025); }
+}
+@keyframes tide {
+  from { transform: translate(-12px, -4px); }
+  to { transform: translate(12px, 5px); }
+}
 @keyframes water-drift {
-  50% { transform: translate(0.3em, -0.35em) rotate(1deg); }
+  from { transform: translate3d(-0.7em, 0.25em, 0) rotate(-2deg); }
+  to { transform: translate3d(0.7em, -0.65em, 0) rotate(2deg); }
 }
 
 /* ---------- The first two lines, in the open paper above the water ---------- */
@@ -140,69 +155,112 @@
   align-items: center;
   justify-content: flex-start;
   gap: 28px;
-  padding: 17svh 24px 0;
+  padding: 20svh 24px 0;
   text-align: center;
   pointer-events: none;
 }
 
-/* The page, afloat. It lifts off as the water sinks, on its way to the desk. */
+/* The mark lifts free as the first loose pages open out from its centre. */
 .crossing__afloat {
+  --lift: 0;
   position: absolute;
   left: 50%;
-  top: 60svh;
-  width: 132px;
-  height: 132px;
-  isolation: isolate;
-  translate: -50% calc(var(--spread) * -5svh);
-  opacity: max(var(--line-a), var(--line-b));
+  top: 54svh;
+  width: clamp(106px, 19svh, 184px);
+  aspect-ratio: 1;
+  translate: -50% 0;
+  transform: translateY(calc(-6svh * var(--lift))) rotate(calc(32deg * var(--lift))) scale(calc(1 - 0.5 * var(--lift)));
+  opacity: min(1, (1 - var(--lift)) * 3);
 }
-/* Two rings where it rests on the water. */
-.crossing__afloat::before,
-.crossing__afloat::after {
-  content: "";
+
+.crossing__wake,
+.crossing__wake::before,
+.crossing__wake::after {
   position: absolute;
-  z-index: -1;
-  left: 50%;
-  bottom: 6%;
-  width: 120%;
-  aspect-ratio: 6.2;
-  border: 1px solid rgba(15, 74, 56, 0.28);
+  border: 1px solid rgb(15 74 56 / 40%);
   border-radius: 50%;
-  translate: -50% 50%;
-  opacity: calc(1 - var(--spread) * 3);
 }
-.crossing__afloat::after {
-  width: 190%;
-  border-color: rgba(15, 74, 56, 0.16);
+.crossing__wake {
+  left: -6%;
+  bottom: -4%;
+  width: 112%;
+  aspect-ratio: 6;
+  opacity: calc(1 - 3 * var(--lift));
 }
-/* In the 3D opening, and at rest, the page sits above the lines instead. */
-[data-hero="3d"] .crossing__afloat,
-[data-motion="reduced"] .crossing__afloat {
+.crossing__wake::before,
+.crossing__wake::after {
+  content: "";
+  inset: -1px;
+}
+.crossing__vessel {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  transform-origin: 50% 86%;
+}
+
+[data-hero="3d"] .crossing__afloat {
   position: static;
   translate: none;
 }
-[data-hero="3d"] .crossing__afloat::before,
-[data-hero="3d"] .crossing__afloat::after,
-[data-motion="reduced"] .crossing__afloat::before,
-[data-motion="reduced"] .crossing__afloat::after {
-  display: none;
-}
-
-.crossing__vessel {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
+[data-hero="3d"] .crossing__wake { display: none; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .crossing__vessel {
-    animation: crossing-bob 9s ease-in-out infinite;
+  .crossing__wake::before,
+  .crossing__wake::after {
+    animation: ripple 5.6s cubic-bezier(0.2, 0.5, 0.4, 1) infinite;
   }
+  .crossing__wake::after { animation-delay: -2.8s; }
+  .crossing__vessel {
+    animation: touch-down 1050ms cubic-bezier(0.22, 0.68, 0.22, 1) backwards,
+               afloat 5.6s 1050ms ease-in-out infinite;
+  }
+  .crossing__wake { animation: surface 680ms 330ms var(--ease-out) backwards; }
+  .water { animation: surface 950ms var(--ease-out) backwards; }
+  .crossing__sentence { animation: unroll 820ms var(--ease-out) backwards; }
+  .crossing__sentence + .crossing__sentence { animation-delay: 105ms; }
+  .crossing__scroll::after { animation: cue 2.6s ease-in-out infinite; }
 }
 
-@keyframes crossing-bob {
-  0%, 100% { translate: 0 0; rotate: 0deg; }
-  50% { translate: 0 -6px; rotate: -1.5deg; }
+/* Stop even compositor animations when their scene is out of sight. */
+.crossing[data-paused],
+.crossing:not([data-chapter="feed"], [data-chapter="slow"]) {
+  --water-play: paused;
+}
+.water__wash, .water__slip, .water__currents g,
+.crossing__vessel, .crossing__wake, .crossing__wake::before, .crossing__wake::after {
+  animation-play-state: var(--water-play, running);
+}
+.crossing[data-paused] .crossing__scroll::after,
+.crossing:not([data-chapter="feed"]) .crossing__scroll::after {
+  animation-play-state: paused;
+}
+
+@keyframes touch-down {
+  from { opacity: 0; transform: translate3d(-36%, -48%, 0) rotate(-24deg); }
+  62% { opacity: 1; transform: translate3d(2%, 2%, 0) rotate(3deg); }
+  to { transform: translate3d(-3%, 0, 0) rotate(-4deg); }
+}
+@keyframes surface {
+  from { opacity: 0; translate: 0 18px; }
+}
+@keyframes ripple {
+  from { transform: scale(0.88); opacity: 0; }
+  18% { opacity: 0.75; }
+  to { transform: scale(2.35, 2.7); opacity: 0; }
+}
+@keyframes afloat {
+  0%, 100% { transform: translate3d(-3%, 0, 0) rotate(-4deg); }
+  48% { transform: translate3d(3%, -7%, 0) rotate(4deg); }
+  75% { transform: translate3d(0, -3%, 0) rotate(-1deg); }
+}
+@keyframes unroll {
+  from { opacity: 0; transform: translateY(0.52em) rotate(1.5deg); }
+}
+@keyframes cue {
+  0%, 100% { transform: scaleY(0.4); opacity: 0.4; }
+  50% { transform: scaleY(1); opacity: 1; }
 }
 
 .crossing__lines {
@@ -221,28 +279,34 @@
   letter-spacing: -0.02em;
   color: var(--color-leaf);
   text-wrap: balance;
-  will-change: opacity, transform;
-  /* The words keep clear water wherever the sea or the flotilla runs under them. */
-  text-shadow:
-    0 0 2px var(--color-paper),
-    0 0 8px var(--color-paper),
-    0 0 22px var(--color-paper),
-    0 0 44px var(--color-paper);
 }
 
-.crossing__line--a {
-  opacity: var(--line-a);
-  transform: translateY(calc((1 - var(--line-a)) * -14px));
+/* Let the old line clear before the next resolves. Transitions reverse from
+   their current position, even when the reader changes direction mid-swipe. */
+.crossing__line,
+.crossing__step,
+.crossing__finale {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 125ms ease-out, transform 180ms ease-out;
 }
-
+[data-chapter="feed"] .crossing__line--a,
+[data-chapter="slow"] .crossing__line--b,
+[data-chapter="bring"] [data-step="bring"],
+[data-chapter="shape"] [data-step="shape"],
+[data-chapter="mark"] [data-step="mark"],
+[data-chapter="travel"] [data-step="travel"],
+[data-chapter="answer"] .crossing__finale {
+  opacity: 1;
+  transform: none;
+  transition: opacity 265ms ease-out 105ms, transform 460ms var(--ease-out) 90ms;
+}
 .crossing__line--b {
   justify-self: center;
   max-width: 17em;
   font-style: italic;
   font-size: clamp(32px, 4.3vw, 60px);
   line-height: 1.08;
-  opacity: var(--line-b);
-  transform: translateY(calc((1 - var(--line-b)) * 14px));
 }
 
 .crossing__scroll,
@@ -263,7 +327,11 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-ink-muted);
-  opacity: var(--line-a);
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+[data-chapter="feed"] .crossing__scroll {
+  opacity: 1;
 }
 
 /* A paper halo keeps the cues readable while the sea runs under them. */
@@ -280,7 +348,8 @@
   content: "";
   display: block;
   width: 1px;
-  height: 36px;
+  height: 32px;
+  transform-origin: center top;
   margin: 10px auto 0;
   background: var(--color-ink-faint);
   box-shadow: 0 0 8px 5px var(--color-paper);
@@ -314,15 +383,8 @@
 }
 
 .crossing__step {
-  --v: 0;
   grid-area: 1 / 1;
-  opacity: var(--v);
-  transform: translateY(calc((1 - var(--v)) * 12px));
 }
-.crossing__step[data-step="bring"] { --v: var(--step-bring); }
-.crossing__step[data-step="shape"] { --v: var(--step-shape); }
-.crossing__step[data-step="mark"] { --v: var(--step-mark); }
-.crossing__step[data-step="travel"] { --v: var(--step-travel); }
 
 /* The last word, once the people answer. */
 .crossing__finale {
@@ -339,8 +401,7 @@
   text-align: center;
   text-wrap: balance;
   color: var(--color-leaf);
-  opacity: var(--step-answer);
-  transform: translate(-50%, calc((1 - var(--step-answer)) * 12px));
+  translate: -50% 0;
   pointer-events: none;
 }
 
@@ -361,7 +422,7 @@
 .crossing__step-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(30px, 3.7vw, 52px);
+  font-size: clamp(30px, min(3.7vw, 6svh), 52px);
   line-height: 1.04;
   letter-spacing: -0.02em;
   color: var(--color-ink);
@@ -397,10 +458,6 @@
   left: 0;
   top: 0;
   transform-origin: 50% 50%;
-  will-change: transform, opacity;
-}
-
-[data-motion="scroll"] .obj {
   visibility: hidden;
 }
 
@@ -685,6 +742,19 @@
   display: flex;
   align-items: flex-end;
   gap: 8px;
+  --focus: 0;
+  transform: translate3d(calc(-94px * var(--focus)), calc(-187px * var(--focus)), 0)
+             rotate(calc(-3deg * var(--focus))) scale(calc(1 + 1.8 * var(--focus)));
+}
+/* The signature lifts off the colophon on its own slip of paper. */
+.sheet__sign::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -20px -22px;
+  background: #fffdf8 var(--grain);
+  box-shadow: 0 1px 2px #342a171a, 0 12px 32px -10px #342a174d;
+  opacity: var(--focus);
 }
 .sheet__signature {
   width: 110px;
@@ -883,7 +953,7 @@
   height: 26px;
   font-family: var(--font-serif);
   font-style: italic;
-  font-size: 16.5px;
+  font-size: 20px;
   line-height: 26px;
   text-align: center;
   white-space: nowrap;
@@ -909,142 +979,10 @@
   white-space: normal;
 }
 
-/* ---------- Reduced motion, or no script yet: the whole story at rest ---------- */
-
-[data-motion="reduced"].crossing {
-  height: auto;
-  --line-a: 1;
-  --line-b: 1;
-  --step-bring: 1;
-  --step-shape: 1;
-  --step-mark: 1;
-  --step-travel: 1;
-  --step-answer: 1;
-  --spread: 1;
-}
-
-[data-motion="reduced"] .crossing__stage {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  height: auto;
-  padding: 140px 0 300px;
-}
-
-[data-motion="reduced"] .water {
-  height: 320px;
-  opacity: 0.7;
-  translate: none;
-}
-
-[data-motion="reduced"] .crossing__copy {
-  position: relative;
-  inset: auto;
-  padding-top: 0;
-}
-
-[data-motion="reduced"] .crossing__lines {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-}
-
-[data-motion="reduced"] .crossing__line {
-  transform: none;
-}
-
-[data-motion="reduced"] .crossing__vessel {
-  animation: none;
-}
-
-[data-motion="reduced"] .crossing__scroll,
-[data-motion="reduced"] .crossing__skip {
-  display: none;
-}
-
-[data-motion="reduced"] .crossing__steps {
-  position: relative;
-  top: auto;
-  left: auto;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 40px 56px;
-  width: min(980px, calc(100% - 48px));
-  margin-top: 88px;
-  text-align: left;
-  transform: none;
-}
-
-[data-motion="reduced"] .crossing__step {
-  grid-area: auto;
-  opacity: 1;
-  transform: none;
-}
-
-[data-motion="reduced"] .crossing__step-title {
-  font-size: clamp(28px, 3vw, 38px);
-}
-
-[data-motion="reduced"] .crossing__step-detail {
-  margin-left: 0;
-}
-
-[data-motion="reduced"] .crossing__finale {
-  position: relative;
-  top: auto;
-  left: auto;
-  order: 3;
-  margin-top: 72px;
-  transform: none;
-}
-
-[data-motion="reduced"] .board {
-  order: 2;
-}
-
-[data-motion="reduced"] .board {
-  position: relative;
-  left: auto;
-  top: auto;
-  display: grid;
-  grid-template-columns: 300px 400px 300px;
-  grid-auto-rows: auto;
-  justify-content: center;
-  align-items: start;
-  column-gap: 48px;
-  row-gap: 18px;
-  width: min(1180px, calc(100% - 32px));
-  height: auto;
-  margin-top: 80px;
-  transform: none;
-}
-
-[data-motion="reduced"] .obj {
-  position: relative;
-  flex: none;
-}
-
-/* What you brought, down the left; the signed piece; the forms it takes. */
-[data-motion="reduced"] .loose { grid-column: 1; justify-self: center; }
-[data-motion="reduced"] .loose--voice { grid-row: 1; transform: rotate(-4deg); }
-[data-motion="reduced"] .loose--commit { grid-row: 2; transform: rotate(2deg); }
-[data-motion="reduced"] .loose--note { grid-row: 3; transform: rotate(4deg); }
-[data-motion="reduced"] .loose--link { grid-row: 4; transform: rotate(-2deg); }
-[data-motion="reduced"] .loose--sketch { grid-row: 5; transform: rotate(-3deg); }
-[data-motion="reduced"] .sheet { grid-column: 2; grid-row: 1 / span 5; align-self: center; }
-[data-motion="reduced"] .form--post { grid-column: 3; grid-row: 1 / span 2; justify-self: center; transform: rotate(2deg); }
-[data-motion="reduced"] .form--card { grid-column: 3; grid-row: 3 / span 3; justify-self: center; transform: rotate(-3deg); }
-[data-motion="reduced"] .note-tag,
-[data-motion="reduced"] .form-label,
-[data-motion="reduced"] .arrival {
-  display: none;
-}
-
 /* ---------- Narrow screens ---------- */
 
 @media (max-width: 899px) {
   .crossing {
-    margin-top: -128px;
     --board-top: 35svh;
   }
   .crossing__steps,
@@ -1053,43 +991,211 @@
   }
   .crossing__copy {
     gap: 22px;
-    padding-top: 27svh; /* clear of the stacked nav on the first screen */
+    padding-top: max(164px, 25svh); /* clear of the stacked nav on the first screen */
   }
+  .crossing__line--a { font-size: clamp(29px, 9.2vw, 52px); }
+  .crossing__line--b { font-size: clamp(26px, 7.6vw, 40px); }
   /* The 3D opening keeps its lines in the sky, above its own horizon. */
   [data-hero="3d"] .crossing__copy {
     padding-top: 17svh;
   }
   .crossing__afloat {
-    top: 62svh;
-    width: 96px;
-    height: 96px;
+    top: 55svh;
+    width: clamp(84px, 26vw, 116px);
   }
   /* The two nearest slips come in from the edges so they are not cut off. */
-  .water__slip:nth-child(5) { left: 80% !important; }
-  .water__slip:nth-child(6) { left: 20% !important; }
+  .water__slip:nth-of-type(5) { left: 80% !important; }
+  .water__slip:nth-of-type(6) { left: 20% !important; }
   .crossing__skip {
     right: 16px;
     bottom: 14px;
   }
-  [data-motion="reduced"] .crossing__steps {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 28px;
-  }
-  [data-motion="reduced"] .board {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 28px;
-  }
-  [data-motion="reduced"] .obj {
-    zoom: 0.86;
-  }
-  [data-motion="reduced"] .loose,
-  [data-motion="reduced"] .sheet,
-  [data-motion="reduced"] .form--post,
-  [data-motion="reduced"] .form--card {
-    grid-column: 1;
-    grid-row: auto;
-    justify-self: center;
-  }
 }
 
-.crossing__sentence { display: inline-block; }
+.crossing__sentence { display: block; }
+
+@media (max-width: 540px) {
+  .water__currents { top: 21%; height: 61%; }
+  .water__slip:nth-of-type(3), .water__slip:nth-of-type(4) { display: none; }
+  .water__slip:nth-of-type(1) { left: 14% !important; }
+  .water__slip:nth-of-type(2) { left: 85% !important; }
+  .water__slip { font-size: calc(var(--s) * 11px); }
+  .crossing__step-title { font-size: clamp(24px, 7.2vw, 30px); }
+  .crossing__step-detail { margin-top: 10px; line-height: 1.3; }
+}
+
+@media (max-height: 680px) {
+  .crossing__steps, .crossing__finale { top: 4svh; }
+  .crossing__step-n { margin-bottom: 6px; }
+  .crossing__step-title { font-size: clamp(22px, 4.4svh, 30px); }
+  .crossing__step-detail { margin-top: 8px; font-size: 15px; line-height: 1.3; }
+  .crossing__scroll { bottom: 6px; }
+}
+@media (max-height: 620px) and (orientation: landscape) {
+  .home-chrome .site-nav { flex-direction: row; align-items: center; padding-block: 4px; }
+  .home-chrome .site-nav__links { gap: 16px; }
+  .home-chrome .site-nav__links a { font-size: 14px; }
+  .home-chrome .site-brand { gap: 6px; font-size: 17px; }
+  .home-chrome .site-brand img { width: 34px; height: 34px; }
+  .crossing__copy { padding-top: 20svh; }
+  .crossing__line { font-size: 8svh; }
+  .crossing__line--b { font-size: 6.5svh; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .crossing__copy { padding-top: max(68px, 23svh); }
+  .crossing__afloat { width: 18svh; }
+  .crossing__scroll::after { height: 14px; }
+  .crossing__steps, .crossing__finale { top: 2svh; }
+  .crossing__step-n { font-size: 9px; }
+  .crossing__step-detail { font-size: 13px; }
+  .crossing__finale { padding-top: 6px; font-size: 7svh; }
+}
+
+/* Use the same layout on first paint and after hydration. */
+@media (prefers-reduced-motion: reduce), (scripting: none) {
+  .crossing { height: auto; }
+  .crossing__afloat {
+    position: static;
+    translate: none;
+  }
+  .crossing__wake { display: none; }
+  .crossing__stage *, .crossing__stage *::before, .crossing__stage *::after { animation: none; }
+  .crossing__line,
+  .crossing__finale { opacity: 1; }
+  .crossing__finale { translate: none; }
+
+  .crossing__stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: auto;
+    padding: 172px 0 300px;
+  }
+
+  .water {
+    height: 320px;
+    opacity: 0.7;
+  }
+
+  .crossing__copy {
+    position: relative;
+    inset: auto;
+    padding-top: 0;
+  }
+
+  .crossing__lines {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .crossing__line {
+    transform: none;
+  }
+
+  .crossing__scroll,
+  .crossing__skip {
+    display: none;
+  }
+
+  .crossing__steps {
+    position: relative;
+    top: auto;
+    left: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 40px 56px;
+    width: min(980px, calc(100% - 48px));
+    margin-top: 88px;
+    text-align: left;
+    transform: none;
+  }
+
+  .crossing__step {
+    grid-area: auto;
+    opacity: 1;
+    transform: none;
+  }
+
+  .crossing__step-title {
+    font-size: clamp(28px, 3vw, 38px);
+  }
+
+  .crossing__step-detail {
+    margin-left: 0;
+  }
+
+  .crossing__finale {
+    position: relative;
+    top: auto;
+    left: auto;
+    order: 3;
+    margin-top: 72px;
+    transform: none;
+  }
+
+  .board {
+    order: 2;
+    position: relative;
+    left: auto;
+    top: auto;
+    display: grid;
+    grid-template-columns: 300px 400px 300px;
+    grid-auto-rows: auto;
+    justify-content: center;
+    align-items: start;
+    column-gap: 48px;
+    row-gap: 18px;
+    width: min(1180px, calc(100% - 32px));
+    height: auto;
+    margin-top: 80px;
+    transform: none;
+  }
+
+  .obj {
+    position: relative;
+    flex: none;
+    visibility: visible;
+  }
+
+  /* What you brought, down the left; the signed piece; the forms it takes. */
+  .loose { grid-column: 1; justify-self: center; }
+  .loose--voice { grid-row: 1; transform: rotate(-4deg); }
+  .loose--commit { grid-row: 2; transform: rotate(2deg); }
+  .loose--note { grid-row: 3; transform: rotate(4deg); }
+  .loose--link { grid-row: 4; transform: rotate(-2deg); }
+  .loose--sketch { grid-row: 5; transform: rotate(-3deg); }
+  .sheet { grid-column: 2; grid-row: 1 / span 5; align-self: center; }
+  .form--post { grid-column: 3; grid-row: 1 / span 2; justify-self: center; transform: rotate(2deg); }
+  .form--card { grid-column: 3; grid-row: 3 / span 3; justify-self: center; transform: rotate(-3deg); }
+  .note-tag,
+  .form-label,
+  .arrival {
+    display: none;
+  }
+
+  @media (max-width: 1150px) {
+    .crossing__steps {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 28px;
+    }
+    .board {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 28px;
+    }
+    .obj {
+      zoom: 0.86;
+    }
+    .loose,
+    .sheet,
+    .form--post,
+    .form--card {
+      grid-column: 1;
+      grid-row: auto;
+      justify-self: center;
+    }
+  }
+  @media (max-width: 375px) {
+    .obj { zoom: 0.72; }
+  }
+}

@@ -69,3 +69,14 @@ export function stageLayers(progress: number): StageLayers {
     spread: p,
   };
 }
+
+/**
+ * Smooth discrete wheel steps without taking over native scrolling. The same
+ * elapsed time closes the same distance at 60 or 120 Hz. Land exactly when
+ * settled, on restoration, or when jumping past a whole chapter.
+ */
+export function followProgress(current: number, target: number, elapsedMs: number): number {
+  const distance = target - current;
+  if (current < 0 || Math.abs(distance) > 0.18 || Math.abs(distance) < 0.00004) return target;
+  return target - distance * Math.exp(-elapsedMs / 42);
+}

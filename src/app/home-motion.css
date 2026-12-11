@@ -1,0 +1,50 @@
+/* The three prints fan back onto the table. Each follows its own visible
+   range, so the same gesture works when they stack on a phone. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal__form,
+    .desk-show__shot,
+    .story__art {
+      animation: settle-print ease-out backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+    .reveal__form--essay { --tilt: 4deg; --drift: 9%; }
+    .reveal__form--post { --tilt: -5deg; --drift: 12%; }
+    .reveal__form--card { --tilt: -7deg; --drift: -28%; }
+    .desk-show__shot--desk { --tilt: 2deg; }
+    .desk-show__shot--studio { --tilt: -4deg; --drift: -12%; }
+
+    .reveal__copy h2,
+    .desk-show__copy h2,
+    .desk-show__steps li,
+    .story__resolution,
+    .practice__stack h2 {
+      animation: lift-ink ease-out backwards;
+      animation-timeline: view();
+      animation-range: entry 0% cover 22%;
+    }
+  }
+
+  .practice__channels a span,
+  .crossing__skip span {
+    display: inline-block;
+    transition: transform 220ms var(--ease-out);
+  }
+  @media (hover: hover) {
+    .practice__channels a:hover span { transform: translate(2px, -2px); }
+    .crossing__skip:hover span { transform: translateY(3px); }
+  }
+}
+
+@keyframes settle-print {
+  from {
+    opacity: 0.2;
+    translate: var(--drift, 0%) 48px;
+    rotate: var(--tilt, 0deg);
+    scale: 0.96;
+  }
+}
+@keyframes lift-ink {
+  from { opacity: 0.55; transform: translateY(20px); }
+}

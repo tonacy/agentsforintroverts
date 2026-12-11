@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 
-import { stageProgress } from "@/lib/stage-progress";
+import { followProgress, stageProgress } from "@/lib/stage-progress";
 import {
   ARRIVAL_WIDTH,
   BOARDS,
@@ -75,11 +75,15 @@ const SIZES = {
 
 function place(element: HTMLElement | null, pose: Pose, size: { w: number; h: number }) {
   if (!element) return;
+  if (pose.o <= 0.001) {
+    element.style.visibility = "hidden";
+    return;
+  }
   const x = pose.cx - size.w / 2;
   const y = pose.cy - size.h / 2;
   element.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${pose.r.toFixed(2)}deg) scale(${pose.s.toFixed(4)})`;
   element.style.opacity = pose.o.toFixed(3);
-  element.style.visibility = pose.o <= 0.001 ? "hidden" : "visible";
+  element.style.visibility = "visible";
 }
 
 /**
@@ -98,7 +102,11 @@ export function Crossing() {
     if (!stage) return;
 
     const find = (name: string) => stage.querySelector<HTMLElement>(`[data-obj="${name}"]`);
+    const pin = stage.querySelector<HTMLElement>(".crossing__stage")!;
+    const water = stage.querySelector<HTMLElement>(".water")!;
+    const afloat = stage.querySelector<HTMLElement>(".crossing__afloat")!;
     const objects = {
+      sign: stage.querySelector<HTMLElement>(".sheet__sign")!,
       loose: LOOSE_PAGES.map((name) => find(name)),
       page: find("page"),
       notes: [0, 1, 2, 3].map((i) => find(`note-${i}`)),
@@ -113,17 +121,14 @@ export function Crossing() {
 
     let kind: BoardKind = "wide";
 
-    const applyFrame = (frame: PassageFrame, flatDesk = true) => {
-      const lines = frame.lines;
-      stage.style.setProperty("--line-a", lines.feed.toFixed(3));
-      stage.style.setProperty("--line-b", lines.slow.toFixed(3));
-      stage.style.setProperty("--step-bring", lines.bring.toFixed(3));
-      stage.style.setProperty("--step-shape", lines.shape.toFixed(3));
-      stage.style.setProperty("--step-mark", lines.mark.toFixed(3));
-      stage.style.setProperty("--step-travel", lines.travel.toFixed(3));
-      stage.style.setProperty("--step-answer", lines.answer.toFixed(3));
-      stage.style.setProperty("--spread", frame.sea.spread.toFixed(3));
+    const applyFrame = (frame: PassageFrame, flatDesk: boolean) => {
+      if (stage.dataset.chapter !== frame.chapter) stage.dataset.chapter = frame.chapter;
+      const { spread, part, lift } = frame.sea;
+      afloat.style.setProperty("--lift", lift.toFixed(4));
       if (!flatDesk) return;
+      water.style.setProperty("--part", part.toFixed(4));
+      water.style.opacity = (1 - spread).toFixed(4);
+      water.style.transform = `translate3d(0, ${(spread * 34).toFixed(3)}%, 0)`;
 
       const poses = posesAt(frame, kind);
       LOOSE_PAGES.forEach((name, i) => place(objects.loose[i], poses.loose[name], SIZES[name]));
@@ -135,17 +140,20 @@ export function Crossing() {
       poses.labels.forEach((pose, i) => place(objects.labels[i], pose, { w: 220, h: 24 }));
       poses.arrivals.forEach((pose, i) => place(objects.arrivals[i], pose, { w: ARRIVAL_WIDTH, h: 26 }));
 
-      const part = frame.page;
+      if (poses.page.o <= 0.001) return;
+      const page = frame.page;
       for (const element of objects.parts) {
-        const value = part[element.dataset.part as keyof typeof part] ?? 1;
+        const value = page[element.dataset.part as keyof typeof page] ?? 1;
         element.style.opacity = value.toFixed(3);
-        element.style.transform = `translateY(${(6 * (1 - value)).toFixed(2)}px)`;
+        element.style.transform = `translate3d(0, ${(18 * (1 - value)).toFixed(2)}px, 0)`;
       }
+      objects.sign.style.setProperty("--focus", frame.focus.toFixed(4));
       objects.signature?.style.setProperty("stroke-dashoffset", (1 - frame.signature).toFixed(3));
       if (objects.chop) {
         const c = frame.chop;
-        objects.chop.style.opacity = c > 0 ? "1" : "0";
-        objects.chop.style.transform = `rotate(-8deg) scale(${(1 + 0.9 * (1 - c) * (1 - c)).toFixed(3)})`;
+        objects.chop.style.opacity = Math.min(1, c * 3).toFixed(3);
+        const scale = 1 + 0.85 * (1 - c) ** 2 - 0.09 * Math.sin(Math.PI * c);
+        objects.chop.style.transform = `rotate(${(-8 + 14 * (1 - c)).toFixed(2)}deg) scale(${scale.toFixed(3)})`;
       }
     };
 
@@ -164,51 +172,68 @@ export function Crossing() {
 
     let top = 0;
     let stageHeight = 0;
-    let viewportHeight = window.innerHeight;
-    let viewportWidth = window.innerWidth;
-    let lastProgress = -1;
-    const measure = () => {
-      const rect = stage.getBoundingClientRect();
-      top = rect.top + window.scrollY;
-      stageHeight = stage.offsetHeight;
-      viewportHeight = window.innerHeight;
-      viewportWidth = window.innerWidth;
-      kind = boardKindFor(viewportWidth, viewportHeight);
-      hero?.resize();
-      stage.dataset.board = kind;
-      stage.style.setProperty("--fit", boardFit(kind, viewportWidth, viewportHeight).toFixed(4));
-      stage.style.setProperty("--board-w", `${BOARDS[kind].width}px`);
-      stage.style.setProperty("--board-h", `${BOARDS[kind].height}px`);
-      lastProgress = -1;
-    };
-    measure();
-
+    let viewportHeight = 0;
+    let progress = -1;
+    let lastTime = 0;
     let frame = 0;
 
-    const tick = (now: number) => {
-      frame = 0;
-      if (document.hidden || reduced.matches) return;
-      const raw = stageProgress(top, stageHeight, window.scrollY, viewportHeight);
-      // The 3D passage is longer than its story: the extra scroll is the crew's.
-      const p = hero ? storyProgress(raw, CREW_SCREENS, finishedAt) : raw;
-      const current = passageAt(p);
-      if (Math.abs(p - lastProgress) > 0.00005) {
-        applyFrame(current, hero === null);
-        lastProgress = p;
+    const measure = () => {
+      if (reduced.matches) return;
+      const rect = stage.getBoundingClientRect();
+      top = rect.top + window.scrollY;
+      stageHeight = rect.height;
+      // Match the sticky box (100svh) even when a phone hides its address bar.
+      viewportHeight = pin.getBoundingClientRect().height || window.innerHeight;
+      const width = window.innerWidth;
+      kind = boardKindFor(width, viewportHeight);
+      hero?.resize();
+      stage.dataset.board = kind;
+      stage.style.setProperty("--fit", boardFit(kind, width, viewportHeight).toFixed(4));
+      stage.style.setProperty("--board-w", `${BOARDS[kind].width}px`);
+      stage.style.setProperty("--board-h", `${BOARDS[kind].height}px`);
+      progress = -1;
+    };
+    const onResize = () => {
+      measure();
+      requestTick();
+    };
+
+    function requestTick() {
+      if (!frame && stageVisible && !document.hidden && !reduced.matches) {
+        frame = window.requestAnimationFrame(tick);
       }
-      // The 3D scene draws its own sea and desk; only the words stay in the page.
-      if (hero && stageVisible) {
-        if (!hero.frame(now, p)) finishedAt = null;
+    }
+
+    function tick(now: number) {
+      frame = 0;
+      const raw = stageProgress(top, stageHeight, window.scrollY, viewportHeight);
+      // The optional 3D scene already has its own springs and real-time clock.
+      const next = hero
+        ? storyProgress(raw, CREW_SCREENS, finishedAt)
+        : followProgress(progress, raw, lastTime ? now - lastTime : 16);
+      if (next !== progress) {
+        applyFrame(passageAt(next), hero === null);
+        progress = next;
+      }
+      if (hero) {
+        if (!hero.frame(now, next)) finishedAt = null;
         else if (finishedAt === null) finishedAt = raw;
       }
-      frame = window.requestAnimationFrame(tick);
-    };
+      if (hero || next !== raw) {
+        lastTime = now;
+        requestTick();
+      } else {
+        lastTime = 0;
+      }
+    }
 
     const onVisibility = () => {
       window.cancelAnimationFrame(frame);
       frame = 0;
-      if (document.hidden || reduced.matches) return;
-      frame = window.requestAnimationFrame(tick);
+      lastTime = 0;
+      stage.toggleAttribute("data-paused", !stageVisible || document.hidden);
+      progress = -1;
+      requestTick();
     };
 
     const clearInline = () => {
@@ -218,27 +243,24 @@ export function Crossing() {
         element.style.removeProperty("visibility");
       }
       objects.signature?.style.removeProperty("stroke-dashoffset");
+      objects.sign.style.removeProperty("--focus");
+      water.style.removeProperty("--part");
+      water.style.removeProperty("opacity");
+      water.style.removeProperty("transform");
+      afloat.style.removeProperty("--lift");
     };
 
     const onPreference = () => {
-      window.cancelAnimationFrame(frame);
-      frame = 0;
       if (reduced.matches) {
         stage.dataset.motion = "reduced";
         stopHero();
         clearInline();
-        // Every line of the story stays visible when the scroll sequence is removed.
-        for (const name of ["--line-a", "--line-b", "--step-bring", "--step-shape", "--step-mark", "--step-travel", "--step-answer"]) {
-          stage.style.setProperty(name, "1");
-        }
-        stage.style.setProperty("--spread", "1");
       } else {
         stage.dataset.motion = "scroll";
         void startHero();
         measure();
-        applyFrame(passageAt(stageProgress(top, stageHeight, window.scrollY, viewportHeight)));
-        onVisibility();
       }
+      onVisibility();
     };
 
     const onPointer = (event: PointerEvent) => {
@@ -266,7 +288,7 @@ export function Crossing() {
         hero = created;
         stage.dataset.hero = "3d";
         stage.style.setProperty("--extra-screens", String(CREW_SCREENS));
-        measure();
+        onResize();
       } catch {
         if (!disposed) stage.dataset.hero = "flat";
       } finally {
@@ -283,13 +305,19 @@ export function Crossing() {
     };
 
     const observer = typeof IntersectionObserver !== "undefined"
-      ? new IntersectionObserver(([entry]) => { stageVisible = entry.isIntersecting; })
+      ? new IntersectionObserver(([entry]) => {
+          stageVisible = entry.isIntersecting;
+          onVisibility();
+        })
       : null;
     observer?.observe(stage);
     onPreference();
-    window.addEventListener("resize", measure);
-    window.addEventListener("pointermove", onPointer, { passive: true });
-    document.documentElement.addEventListener("pointerleave", onLeave);
+    window.addEventListener("scroll", requestTick, { passive: true });
+    window.addEventListener("resize", onResize);
+    if (wants3D) {
+      window.addEventListener("pointermove", onPointer, { passive: true });
+      document.documentElement.addEventListener("pointerleave", onLeave);
+    }
     document.addEventListener("visibilitychange", onVisibility);
     reduced.addEventListener("change", onPreference);
 
@@ -297,7 +325,8 @@ export function Crossing() {
       disposed = true;
       stopHero();
       window.cancelAnimationFrame(frame);
-      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", requestTick);
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("pointermove", onPointer);
       document.documentElement.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("visibilitychange", onVisibility);
@@ -313,6 +342,7 @@ export function Crossing() {
       data-stage
       data-motion="reduced"
       data-board="wide"
+      data-chapter="feed"
       aria-label="Opening"
     >
       <canvas ref={heroRef} className="hero3d" aria-hidden="true" />
@@ -321,6 +351,7 @@ export function Crossing() {
 
         <div className="crossing__copy">
           <span className="crossing__afloat">
+            <span className="crossing__wake" aria-hidden="true" />
             <Image
               className="crossing__vessel"
               src="/brand/drifting-page-mark.png"

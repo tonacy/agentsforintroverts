@@ -119,7 +119,7 @@ body {
 }
 
 /* On the home page the nav floats over the opening sea; a soft paper fade keeps it legible. */
-.home-chrome { position: relative; z-index: 2; background: linear-gradient(180deg, var(--color-paper) 0%, rgba(253, 251, 247, 0.85) 60%, rgba(253, 251, 247, 0) 100%); }
+.home-chrome { position: absolute; inset: 0 0 auto; z-index: 2; background: linear-gradient(180deg, var(--color-paper) 0%, rgba(253, 251, 247, 0.85) 60%, rgba(253, 251, 247, 0) 100%); }
 /* The stacked nav is taller, so the paper holds until the links end. */
 @media (max-width: 899px) {
   .home-chrome { background: linear-gradient(180deg, var(--color-paper) 0%, var(--color-paper) 88%, rgba(253, 251, 247, 0) 100%); }

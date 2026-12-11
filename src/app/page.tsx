@@ -1,4 +1,5 @@
 import { Nav, Footer, Crossing, PieceReveal, DeskShowcase, Story, Practice } from "@/components";
+import "./home-motion.css";
 
 export default function Home() {
   return (

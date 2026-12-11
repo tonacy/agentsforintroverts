@@ -15,12 +15,12 @@ const ICONS: Partial<Record<SlipIcon, string>> = {
 
 /** A notice, where it floats (percent of the water), how near it is, and its tilt. */
 const AFLOAT: [(typeof FRAGMENT_POOL)[number], number, number, number, number][] = [
-  ["X · a mention", 15, 48, 0.74, -5],
-  ["calendar · a conflict", 83, 41, 0.8, 4],
-  ["email · a reply", 29, 26, 0.5, 3],
-  ["group chat · a decision", 70, 24, 0.5, -3],
-  ["email · a nudge", 90, 74, 1, -6],
-  ["LinkedIn · an intro", 9, 80, 1.05, 5],
+  ["X · a mention", 19, 49, 0.84, -5],
+  ["calendar · a conflict", 80, 43, 0.88, 4],
+  ["email · a reply", 33, 29, 0.62, 3],
+  ["group chat · a decision", 67, 25, 0.59, -3],
+  ["email · a nudge", 86, 71, 1.1, -6],
+  ["LinkedIn · an intro", 12, 77, 1.18, 5],
 ];
 
 /**
@@ -30,13 +30,29 @@ const AFLOAT: [(typeof FRAGMENT_POOL)[number], number, number, number, number][]
 export function Water() {
   return (
     <div className="water" aria-hidden="true">
+      <div className="water__wash" />
+      <svg className="water__currents" viewBox="0 0 1440 440" preserveAspectRatio="none" fill="none">
+        <g>
+          <path d="M-80 187Q80 211 245 166T574 148Q300 151 134 217T-60 239" />
+          <path d="M-40 234C256 269 280 116 635 157M46 254C210 259 434 148 550 172" />
+          <path d="M225 256C479 192 545 166 643 185M260 255C429 218 538 178 593 191" />
+        </g>
+        <g>
+          <path d="M1510 202C1214 263 1128 131 825 155M1514 184C1220 233 1155 121 911 144" />
+          <path d="M827 169C1080 144 1191 294 1520 227M1180 233Q1276 266 1363 253" />
+          <path d="M789 183C949 165 1040 246 1190 253M883 190C1020 209 1037 247 1110 252" />
+        </g>
+      </svg>
       {AFLOAT.map(([fragment, left, top, size, turn]) => {
         const { source, message, icon } = slipFor(fragment);
         return (
           <span
             className="water__slip"
             key={fragment}
-            style={{ left: `${left}%`, top: `${top}%`, rotate: `${turn}deg`, "--s": size } as CSSProperties}
+            style={{
+              left: `${left}%`, top: `${top}%`, rotate: `${turn}deg`,
+              "--s": size, "--side": left < 50 ? -1 : 1,
+            } as CSSProperties}
           >
             <svg viewBox="0 0 24 24">
               <path d={ICONS[icon] ?? ICONS.bell} />

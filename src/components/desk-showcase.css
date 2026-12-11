@@ -3,7 +3,7 @@
   z-index: 1;
   padding: 112px 0 120px;
   background: var(--color-paper-warm);
-  overflow: hidden;
+  overflow: clip;
 }
 
 .desk-show__grid {

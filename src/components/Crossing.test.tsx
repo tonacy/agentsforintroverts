@@ -90,21 +90,31 @@ describe("Crossing", () => {
     const { container } = render(<Crossing />);
     const stage = container.querySelector("[data-stage]");
     expect(stage).toHaveAttribute("data-motion", "reduced");
-    expect(stage).toHaveStyle({
-      "--line-a": "1",
-      "--line-b": "1",
-      "--step-bring": "1",
-      "--step-shape": "1",
-      "--step-mark": "1",
-      "--step-travel": "1",
-      "--step-answer": "1",
-    });
+    expect(stage?.querySelectorAll("[data-step]")).toHaveLength(STEPS.length);
+    expect(stage?.querySelector("[data-obj=page]")).not.toHaveAttribute("style");
   });
 
   it("drives the stage with progress when motion is allowed", () => {
     const { container } = render(<Crossing />);
     const stage = container.querySelector("[data-stage]");
     expect(stage).toHaveAttribute("data-motion", "scroll");
+  });
+
+  it("coalesces scroll events and stops requesting frames when settled", () => {
+    const animate = vi.spyOn(window, "requestAnimationFrame").mockReturnValue(1);
+    const { unmount } = render(<Crossing />);
+    const flush = () => act(() => animate.mock.calls.at(-1)![0](16));
+    flush();
+    animate.mockClear();
+    act(() => {
+      window.dispatchEvent(new Event("scroll"));
+      window.dispatchEvent(new Event("scroll"));
+    });
+    flush();
+    expect(animate).toHaveBeenCalledTimes(1);
+    unmount();
+    window.dispatchEvent(new Event("scroll"));
+    expect(animate).toHaveBeenCalledTimes(1);
   });
 
   it("needs no graphics context for the default opening", () => {
@@ -161,7 +171,7 @@ describe("Crossing", () => {
       motion.dispatchEvent(new Event("change"));
     });
     expect(stage).toHaveAttribute("data-motion", "reduced");
-    expect(stage).toHaveStyle({ "--line-a": "1", "--line-b": "1" });
+    expect(stage?.querySelector(".sheet__sign")).not.toHaveAttribute("style");
     animate.mockClear();
     act(() => document.dispatchEvent(new Event("visibilitychange")));
     expect(animate).not.toHaveBeenCalled();

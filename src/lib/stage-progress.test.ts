@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { stageProgress, stageLayers, seaRate } from "./stage-progress";
+import { followProgress, stageProgress, stageLayers, seaRate } from "./stage-progress";
 
 describe("stageProgress", () => {
   // A stage is a tall wrapper with a sticky viewport-high child. Progress is
@@ -72,5 +72,22 @@ describe("stageLayers", () => {
   it("clamps out-of-range progress", () => {
     expect(stageLayers(-1)).toEqual(stageLayers(0));
     expect(stageLayers(2)).toEqual(stageLayers(1));
+  });
+});
+
+describe("followProgress", () => {
+  it("moves the same distance at different refresh rates", () => {
+    const half = followProgress(0.4, 0.5, 8);
+    expect(half).toBeGreaterThan(0.4);
+    expect(half).toBeLessThan(0.5);
+    expect(followProgress(half, 0.5, 8)).toBeCloseTo(followProgress(0.4, 0.5, 16), 10);
+  });
+
+  it("reverses immediately, settles exactly and skips smoothing on anchor jumps", () => {
+    const current = followProgress(0.4, 0.5, 16);
+    expect(followProgress(current, 0.4, 16)).toBeLessThan(current);
+    expect(followProgress(0.49999, 0.5, 16)).toBe(0.5);
+    expect(followProgress(0, 1, 16)).toBe(1);
+    expect(followProgress(-1, 0.7, 16)).toBe(0.7);
   });
 });
