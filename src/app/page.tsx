@@ -1,4 +1,5 @@
-import { Nav, Footer, Crossing, PieceReveal, DeskShowcase, Story, Practice } from "@/components";
+import { Nav, Footer, PieceReveal, DeskShowcase, Story, Practice } from "@/components";
+import { Opening } from "@/components/StudioStory";
 import "./home-motion.css";
 
 export default function Home() {
@@ -11,10 +12,15 @@ export default function Home() {
         <Nav />
       </div>
       <main id="main-content" tabIndex={-1}>
-        <Crossing />
-        <PieceReveal />
-        <DeskShowcase />
-        <Story />
+        <Opening />
+        <details className="inside-desk">
+          <summary className="page-width">
+            Inside Quiet Desk <span aria-hidden="true">+</span>
+          </summary>
+          <PieceReveal />
+          <DeskShowcase />
+          <Story />
+        </details>
         <Practice />
       </main>
       <Footer />

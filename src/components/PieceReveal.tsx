@@ -18,7 +18,7 @@ export function PieceReveal() {
     <section className="reveal" id="the-piece" aria-labelledby="reveal-title">
       <div className="page-width reveal__grid">
         <div className="reveal__copy">
-          <p className="eyebrow">The piece</p>
+          <p className="eyebrow">The piece · from the original sea crossing</p>
           <h2 id="reveal-title">You just watched one come together.</h2>
           <p className="reveal__lead">
             Here it is as its readers would meet it: the essay for your site, a post for LinkedIn, a
