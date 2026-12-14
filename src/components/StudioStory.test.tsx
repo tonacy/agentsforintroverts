@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
 import { setReducedMotion } from "../../vitest.setup";
 import { StudioStory } from "./StudioStory";
 import { chapters, SCREENS, SIGN_STOP, lightingAt, chapterIndex } from "@/lib/studio/timeline";
@@ -37,6 +38,26 @@ describe("Studio story", () => {
     expect(screen.getByRole("button", { name: "Draft approved" })).toBeDisabled();
     expect(scroll).not.toHaveBeenCalled();
     expect(raf).not.toHaveBeenCalled();
+  });
+
+  it("keeps focus at the completed draft and tabs forward without a second approval", async () => {
+    setReducedMotion(true);
+    const user = userEvent.setup();
+    render(<StudioStory />);
+    const approve = screen.getByRole("button", { name: "Approve this draft" });
+    const clicks = vi.fn();
+    approve.addEventListener("click", clicks);
+    approve.focus();
+    await user.keyboard("{Enter}");
+    const status = screen.getByRole("status");
+    expect(status).toHaveFocus();
+    expect(status).toHaveTextContent("Draft approved. Nothing was sent.");
+    expect(approve).toBeDisabled();
+    approve.click();
+    expect(clicks).toHaveBeenCalledTimes(1);
+    expect(status).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("link", { name: /follow the field notes/i })).toHaveFocus();
   });
 
   it("stops a fast scroll at approval, then lets the next gesture pass without approving", () => {
@@ -96,13 +117,17 @@ describe("Studio story", () => {
     });
     expect(stage.dataset.shot).toBe("sign");
     expect(run).toBeUndefined();
-    fireEvent.click(screen.getByRole("button", { name: "Approve this draft" }));
+    const approve = screen.getByRole("button", { name: "Approve this draft" });
+    approve.focus();
+    fireEvent.click(approve);
+    expect(screen.getByRole("status")).toHaveFocus();
     fireEvent.wheel(window);
     act(() => {
       for (let i = 0; i < 40; i++) step();
     });
     expect(scroll).not.toHaveBeenCalled();
     expect(stage.dataset.shot).toBe("return");
+    expect(screen.getByRole("group", { name: "Story controls" })).toHaveFocus();
     expect(screen.getByRole("link", { name: /follow the field notes/i })).toHaveAttribute(
       "href",
       "#field-notes",

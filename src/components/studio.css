@@ -97,12 +97,12 @@
   position: absolute;
   z-index: -1;
   inset: -12svh 0 -9svh;
-  background: linear-gradient(#1b1c26ed, #211d22ab 55%, transparent);
+  background: linear-gradient(#1b1c26ed, #211d22ad 77%, transparent);
 }
 .studio__pin::after {
   content: "";
   z-index: 2;
-  background: linear-gradient(transparent 82%, #160e0a92 100%);
+  background: linear-gradient(transparent 82%, #160e0aa3 93%, #160e0ab3);
 }
 .studio__grain {
   position: absolute;
@@ -396,6 +396,11 @@
   .studio__controls :is(a, button),
   .studio__cue {
     gap: 6px;
+  }
+}
+@media screen and (max-aspect-ratio: 11/10) and (prefers-reduced-motion: no-preference) {
+  .studio__choice button:disabled + small {
+    text-shadow: 0 1px 4px #27190c, 0 0 2px #27190c;
   }
 }
 @media (max-aspect-ratio: 11/10) {

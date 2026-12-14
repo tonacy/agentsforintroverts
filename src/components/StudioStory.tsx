@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { followProgress } from "@/lib/stage-progress";
 import { chapterIndex, chapters, ease, mix, SCREENS, SIGN_STOP } from "@/lib/studio/timeline";
 import { roomTone } from "@/lib/studio/sound";
@@ -26,11 +26,18 @@ export function StudioStory() {
   const track = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const sign = useRef<(() => void) | null>(null);
+  const focusConfirmation = useRef(false);
+  const confirmation = useRef<HTMLElement>(null);
+  const controls = useRef<HTMLDivElement>(null);
   const tone = useRef<ReturnType<typeof roomTone> | null>(null);
   const [sound, setSound] = useState(false);
   const [soundError, setSoundError] = useState(false);
   const [signed, setSigned] = useState(false);
   const [chapter, setChapter] = useState(0);
+
+  useLayoutEffect(() => {
+    if (signed && focusConfirmation.current) confirmation.current?.focus({ preventScroll: true });
+  }, [signed]);
 
   useEffect(() => {
     const section = track.current!;
@@ -131,6 +138,10 @@ export function StudioStory() {
       position = followProgress(position, target, dt);
       const index = chapterIndex(position);
       if (index !== active) {
+        // The confirmation is about to disappear. Leave focus alone if the reader moved on.
+        if (document.activeElement === confirmation.current) {
+          controls.current?.focus({ preventScroll: true });
+        }
         active = index;
         setChapter(active);
       }
@@ -315,7 +326,10 @@ export function StudioStory() {
                   <div className="studio__choice">
                     <button
                       type="button"
-                      onClick={() => sign.current?.()}
+                      onClick={(event) => {
+                        focusConfirmation.current = document.activeElement === event.currentTarget;
+                        sign.current?.();
+                      }}
                       disabled={signed}
                       aria-describedby="studio-demo"
                     >
@@ -332,7 +346,8 @@ export function StudioStory() {
                       </svg>
                       {signed ? "Draft approved" : "Approve this draft"}
                     </button>
-                    <small id="studio-demo" role="status">
+                    <small id="studio-demo" role="status" ref={confirmation} tabIndex={-1}>
+                      {signed && <span className="sr-only">Draft approved. </span>}
                       {signed ? "Nothing was sent." : "This preview won’t send anything."}
                     </small>
                   </div>
@@ -346,7 +361,7 @@ export function StudioStory() {
             </div>
           );
         })}
-        <div className="studio__controls">
+        <div className="studio__controls" ref={controls} role="group" aria-label="Story controls" tabIndex={-1}>
           <button
             type="button"
             onClick={toggleSound}
